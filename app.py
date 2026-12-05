@@ -45,6 +45,9 @@ PRODUCTOS = {
     "limpiatodo": {"nombre": "Limpiatodo en Pods (frasco + 5 pods)", "precio": 25000},
     "recarga":    {"nombre": "Recarga Limpiatodo (10 pods)",          "precio": 25000},
 }
+# Productos sin inventario: se muestran pero no se pueden comprar
+AGOTADOS = {"limpiatodo", "recarga"}
+
 # Los combos siempre tienen envío incluido
 COMBOS = {
     "p1": {"nombre": "Combo Total (Oxígeno + Kit + Detergente)", "precio": 70000},
@@ -226,6 +229,8 @@ def calcular_pedido(items_in):
         catalogo = PRODUCTOS if tipo == "product" else COMBOS if tipo == "promo" else {}
         if key not in catalogo:
             raise ValueError("Producto inválido")
+        if key in AGOTADOS:
+            raise ValueError(f"{catalogo[key]['nombre']} está agotado")
         qty = int(it.get("qty", 1))
         if not 1 <= qty <= 50:
             raise ValueError("Cantidad inválida")
