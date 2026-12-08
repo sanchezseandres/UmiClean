@@ -54,9 +54,9 @@ AGOTADOS = {"limpiatodo", "recarga"}
 # Los combos siempre tienen envío incluido
 COMBOS = {
     "p1": {"nombre": "Combo Total (Oxígeno + Kit + Detergente)", "precio": 70000},
-    "p2": {"nombre": "Combo Medias (Oxígeno + Gel)",             "precio": 35000},
-    "p3": {"nombre": "Combo Zapatos (Kit + Gel)",                "precio": 35000},
-    "p4": {"nombre": "Combo Completo (Los 3 productos)",         "precio": 50000},
+    "p2": {"nombre": "Combo Medias (Oxígeno + Gel)",             "precio": 45000},
+    "p3": {"nombre": "Combo Zapatos (Kit + Gel)",                "precio": 45000},
+    "p4": {"nombre": "Combo Completo (Los 3 productos)",         "precio": 65000},
 }
 
 # =========================
