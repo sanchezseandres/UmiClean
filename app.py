@@ -867,6 +867,20 @@ def panel_pedidos():
     return "".join(h)
 
 
+@app.route("/admin/prueba-correo")
+def prueba_correo():
+    """Manda a CORREO_ADMIN los dos correos de una compra de ejemplo (el del cliente y el de UmiClean)."""
+    _check_panel()
+    ejemplo = {"ref": "PRUEBA-123", "envio": 0, "total": 45000,
+               "items": [{"name": "Oxígeno Activo 1KG", "qty": 1, "price": 25000, "total": 25000},
+                         {"name": "Suavizante UmiClean 4L", "qty": 1, "price": 20000, "total": 20000}],
+               "cliente": {"nombre": "Cliente de Prueba", "celular": "3000000000", "email": CORREO_ADMIN,
+                           "direccion": "Calle 93 # 11-26, Apto 301", "ciudad": "Bogotá"}}
+    enviar_correos(ejemplo)
+    return (f"<p style='font-family:sans-serif;font-size:1.2rem'>✅ Listo: se enviaron los 2 correos de prueba a "
+            f"<b>{esc(CORREO_ADMIN)}</b>. Revisa tu bandeja (y Spam) en 1 minuto.</p>")
+
+
 @app.route("/admin/reporte")
 def reporte_manual():
     """Para probar: /admin/reporte?k=<firma de 'reporte'> manda el reporte ahora mismo."""
