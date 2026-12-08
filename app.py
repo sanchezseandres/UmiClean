@@ -14,7 +14,7 @@ Variables de entorno (Railway → web → Variables):
   WOMPI_EVENTS_SECRET     → prod_events_...     (para el webhook)
   SMTP_PASSWORD           → contraseña de noreply@umiclean.co
 """
-import os, json, time, random, string, hashlib, hmac, threading, smtplib, urllib.request
+import os, json, time, random, string, hashlib, hmac, threading, smtplib, urllib.request, urllib.error
 from datetime import datetime, timedelta
 from zoneinfo import ZoneInfo
 from email.mime.text import MIMEText
@@ -62,7 +62,7 @@ COMBOS = {
 WOMPI_PUBLIC_KEY = os.environ.get("WOMPI_PUBLIC_KEY", "pub_prod_L0He5xTVgLMd2bWAY6r5u8PTl4m4BU0K")
 WOMPI_INTEGRITY_SECRET = os.environ.get("WOMPI_INTEGRITY_SECRET", "")
 WOMPI_EVENTS_SECRET = os.environ.get("WOMPI_EVENTS_SECRET", "")
-GOOGLE_MAPS_KEY = os.environ.get("GOOGLE_MAPS_KEY", "")  # autocompletado de direcciones (clave de navegador)
+GOOGLE_MAPS_KEY = os.environ.get("GOOGLE_MAPS_KEY", "")  # autocompletado de direcciones (se usa solo desde el servidor)
 WOMPI_API = ("https://sandbox.wompi.co/v1" if WOMPI_PUBLIC_KEY.startswith("pub_test_")
              else "https://production.wompi.co/v1")
 
@@ -119,7 +119,7 @@ def index():
     return pagina(
         "index.html",
         whatsapp_number=WHATSAPP_NUMBER,
-        google_maps_key=GOOGLE_MAPS_KEY,
+        google_maps_key="1" if GOOGLE_MAPS_KEY else "",
         city=CITY,
         shipping_cost=SHIPPING_COST,
         shipping_cost_fmt=cop(SHIPPING_COST),
@@ -194,6 +194,50 @@ def politica_vieja(viejo):
 @app.route("/pago")
 def pago():
     return redirect(f"https://wa.me/{WHATSAPP_NUMBER}?text=Hola%20UmiClean%2C%20quiero%20hacer%20un%20pedido.%20%F0%9F%9B%92")
+
+
+# =========================
+# AUTOCOMPLETADO DE DIRECCIONES (Google Places API New, desde el servidor)
+# =========================
+_cache_dir = {}
+
+@app.route("/api/direccion")
+def api_direccion():
+    texto = (request.args.get("s") or "").strip()[:120]
+    if not GOOGLE_MAPS_KEY or len(texto) < 4:
+        return jsonify(s=[])
+    clave = texto.lower()
+    if clave in _cache_dir:
+        return jsonify(s=_cache_dir[clave])
+    try:
+        req = urllib.request.Request(
+            "https://places.googleapis.com/v1/places:autocomplete",
+            data=json.dumps({"input": texto, "includedRegionCodes": ["co"],
+                             "languageCode": "es", "regionCode": "co"}).encode(),
+            method="POST",
+            headers={"Content-Type": "application/json", "X-Goog-Api-Key": GOOGLE_MAPS_KEY,
+                     "X-Goog-FieldMask": "suggestions.placePrediction.text.text,"
+                                         "suggestions.placePrediction.structuredFormat"})
+        with urllib.request.urlopen(req, timeout=8) as r:
+            datos = json.loads(r.read())
+    except urllib.error.HTTPError as e:
+        print("Autocompletado Google error", e.code, e.read()[:400].decode("utf-8", "ignore"), flush=True)
+        return jsonify(s=[])
+    except Exception as e:
+        print("Autocompletado Google falló:", e, flush=True)
+        return jsonify(s=[])
+    res = []
+    for sug in datos.get("suggestions", [])[:5]:
+        pr = sug.get("placePrediction") or {}
+        sf = pr.get("structuredFormat") or {}
+        principal = (sf.get("mainText") or {}).get("text") or (pr.get("text") or {}).get("text", "")
+        secundario = (sf.get("secondaryText") or {}).get("text", "")
+        if principal:
+            res.append({"p": principal, "s": secundario})
+    if len(_cache_dir) > 500:
+        _cache_dir.clear()
+    _cache_dir[clave] = res
+    return jsonify(s=res)
 
 
 @app.route("/health")

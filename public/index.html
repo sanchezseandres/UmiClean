@@ -899,69 +899,50 @@
 </script>
 {% if google_maps_key %}
 <script>
-/* Autocompletado de direcciones con Google (Places API New) */
-(g=>{var h,a,k,p="The Google Maps JavaScript API",c="google",l="importLibrary",q="__ib__",m=document,b=window;b=b[c]||(b[c]={});var d=b.maps||(b.maps={}),r=new Set,e=new URLSearchParams,u=()=>h||(h=new Promise(async(f,n)=>{await (a=m.createElement("script"));e.set("libraries",[...r]+"");for(k in g)e.set(k.replace(/[A-Z]/g,t=>"_"+t[0].toLowerCase()),g[k]);e.set("callback",c+".maps."+q);a.src=`https://maps.${c}apis.com/maps/api/js?`+e;d[q]=f;a.onerror=()=>h=n(Error(p+" could not load."));a.nonce=m.querySelector("script[nonce]")?.nonce||"";m.head.append(a)}));d[l]?console.warn(p+" only loads once. Ignoring:",g):d[l]=(f,...n)=>r.add(f)&&u().then(()=>d[l](f,...n))})({key:"{{ google_maps_key }}",v:"weekly",language:"es",region:"CO"});
-
+/* Autocompletado de direcciones: consulta /api/direccion (Google Places desde el servidor) */
 (function(){
   const input = document.getElementById("d-direccion");
   const caja = document.getElementById("dir-sugerencias");
   const ciudad = document.getElementById("d-ciudad");
-  let lib = null, token = null, timer = null, ultima = "";
-
-  async function cargar(){
-    if(!lib){ lib = await google.maps.importLibrary("places"); }
-    if(!token){ token = new lib.AutocompleteSessionToken(); }
-  }
+  let timer = null, ultima = "";
+  const ciudadDe = sec => {
+    const partes = sec.replace(/,?\s*Colombia$/i, "").split(",").map(x => x.trim()).filter(Boolean);
+    if(partes.some(x => /^Bogot/i.test(x))) return "Bogotá";
+    return partes.length > 1 ? partes[partes.length - 2] : (partes[0] || "");
+  };
   function cerrar(){ caja.style.display = "none"; caja.innerHTML = ""; }
-
   async function buscar(texto){
     try{
-      await cargar();
-      const { suggestions } = await lib.AutocompleteSuggestion.fetchAutocompleteSuggestions({
-        input: texto, includedRegionCodes: ["co"], language: "es", region: "co", sessionToken: token
-      });
+      const r = await fetch("/api/direccion?s=" + encodeURIComponent(texto));
+      const { s } = await r.json();
       if(texto !== ultima) return;
       caja.innerHTML = "";
-      suggestions.slice(0,5).forEach(s => {
-        const pr = s.placePrediction; if(!pr) return;
+      (s || []).forEach(op => {
         const item = document.createElement("div");
         item.style.cssText = "padding:11px 14px;cursor:pointer;font-size:.9rem;border-bottom:1px solid #f1f5f9;color:#0d2b52";
-        const main = pr.mainText ? pr.mainText.toString() : pr.text.toString();
-        const sec = pr.secondaryText ? pr.secondaryText.toString() : "";
         item.innerHTML = "📍 <b></b><br><span style='color:#5a6d84;font-size:.8rem'></span>";
-        item.querySelector("b").textContent = main;
-        item.querySelector("span").textContent = sec;
+        item.querySelector("b").textContent = op.p;
+        item.querySelector("span").textContent = op.s.replace(/,?\s*Colombia$/i, "");
         item.onmouseenter = () => item.style.background = "#f1f5f9";
         item.onmouseleave = () => item.style.background = "white";
-        item.onmousedown = e => { e.preventDefault(); elegir(pr); };
+        item.onmousedown = e => { e.preventDefault(); elegir(op); };
         caja.appendChild(item);
       });
       caja.style.display = caja.children.length ? "block" : "none";
-    }catch(err){ console.warn("Autocompletado no disponible:", err); cerrar(); }
+    }catch(err){ cerrar(); }
   }
-
-  async function elegir(pr){
+  function elegir(op){
     cerrar();
-    try{
-      const place = pr.toPlace();
-      await place.fetchFields({ fields: ["formattedAddress", "addressComponents"] });
-      const comp = place.addressComponents || [];
-      const tipo = t => (comp.find(c => c.types.includes(t)) || {}).longText || "";
-      input.value = (place.formattedAddress || pr.text.toString()).replace(/,?\s*Colombia$/i, "");
-      const c = tipo("locality") || tipo("administrative_area_level_2");
-      if(c) ciudad.value = c.replace(/^Bogotá.*$/i, "Bogotá");
-    }catch(err){
-      input.value = pr.text.toString().replace(/,?\s*Colombia$/i, "");
-    }
-    token = null;  // nueva sesión para la próxima búsqueda
+    input.value = op.p;
+    const c = ciudadDe(op.s);
+    if(c && !ciudad.value.trim()) ciudad.value = c;
     document.getElementById("d-detalle").focus();
   }
-
   input.addEventListener("input", () => {
     clearTimeout(timer);
     const t = input.value.trim(); ultima = t;
     if(t.length < 4){ cerrar(); return; }
-    timer = setTimeout(() => buscar(t), 250);
+    timer = setTimeout(() => buscar(t), 300);
   });
   input.addEventListener("blur", () => setTimeout(cerrar, 150));
   input.addEventListener("keydown", e => { if(e.key === "Escape") cerrar(); });
