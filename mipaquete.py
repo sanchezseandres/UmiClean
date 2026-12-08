@@ -39,7 +39,8 @@ def guardar_config(pedidos_file, cfg):
 
 
 def _request(method, path, apikey=None, body=None):
-    headers = {"Content-Type": "application/json", "session-tracker": str(uuid.uuid4())}
+    headers = {"Content-Type": "application/json", "Accept": "application/json", "User-Agent": "UmiClean/1.0",
+               "session-tracker": str(uuid.uuid4())}
     if apikey:
         headers["apikey"] = apikey
     data = json.dumps(body).encode() if body is not None else None
@@ -169,3 +170,19 @@ def crear_guia(apikey, cfg, pedido, empresa_id, destino, cedula=""):
     if isinstance(r, dict) and r.get("mpCode"):
         return r["mpCode"], r.get("message", "")
     raise RuntimeError(f"No se pudo generar la guía: {str(r)[:300]}")
+
+
+def datos_guia(apikey, mp_code):
+    """PDFs de la guía (y relación de despacho), número de guía y de recolección de un envío ya creado."""
+    r = _request("POST", "/getSendings/1", apikey, {"mpCode": int(mp_code), "pageSize": 1})
+    envios = (r.get("sendings") if isinstance(r, dict) else None) or []
+    s = next((e for e in envios if str(e.get("Código mipaquete", e.get("mpCode", ""))) == str(mp_code)), envios[0] if envios else {})
+    return {"pdfs": [u for u in (s.get("pdfGuide") or []) if isinstance(u, str) and u.startswith("http")],
+            "guia": s.get("Número de Guía") or s.get("guideNumber") or "",
+            "recoleccion": s.get("Número de Recolección") or s.get("pickupCode") or ""}
+
+
+def descargar(url, limite=8_000_000):
+    req = urllib.request.Request(url, headers={"User-Agent": "UmiClean/1.0"})
+    with urllib.request.urlopen(req, timeout=30) as r:
+        return r.read(limite)

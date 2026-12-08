@@ -14,7 +14,7 @@ Variables de entorno (Railway → web → Variables):
   WOMPI_EVENTS_SECRET     → prod_events_...     (para el webhook)
   SMTP_PASSWORD           → contraseña de noreply@umiclean.co
 """
-import os, json, time, random, string, hashlib, hmac, threading, smtplib, urllib.request, urllib.error
+import os, json, time, base64, random, string, hashlib, hmac, threading, smtplib, urllib.request, urllib.error
 from datetime import datetime, timedelta
 from zoneinfo import ZoneInfo
 from email.mime.text import MIMEText
@@ -427,11 +427,12 @@ def _post_json(url, datos, headers):
         raise RuntimeError(f"HTTP {e.code} de {url.split('/')[2]}: {cuerpo}") from None
 
 
-def _enviar_ahora(para, asunto, html):
+def _enviar_ahora(para, asunto, html, adjuntos=None):
     remitente = f"UmiClean (No responder) <{SMTP_USER}>"
     if RESEND_API_KEY:
         _post_json("https://api.resend.com/emails",
-                   {"from": remitente, "to": [para], "subject": asunto, "html": html},
+                   {"from": remitente, "to": [para], "subject": asunto, "html": html,
+                    **({"attachments": [{"filename": n, "content": base64.b64encode(b).decode()} for n, b in adjuntos]} if adjuntos else {})},
                    {"Authorization": f"Bearer {RESEND_API_KEY}"})
     elif BREVO_API_KEY:
         _post_json("https://api.brevo.com/v3/smtp/email",
@@ -451,11 +452,11 @@ def _enviar_ahora(para, asunto, html):
     print(f"Correo enviado a {para}: {asunto}")
 
 
-def enviar_correo(para, asunto, html):
+def enviar_correo(para, asunto, html, adjuntos=None):
     """Envía en segundo plano: nunca deja colgada la página del cliente."""
     def tarea():
         try:
-            _enviar_ahora(para, asunto, html)
+            _enviar_ahora(para, asunto, html, adjuntos)
         except Exception as e:
             print(f"Error enviando correo a {para}: {e}")
     threading.Thread(target=tarea, daemon=True).start()
@@ -504,7 +505,9 @@ def enviar_correos(p):
       </div>
     </div>""")
 
-    # 2. A UmiClean
+    # 2. A UmiClean (apagado: el aviso llega con la cotización de Mipaquete). AVISO_PEDIDO=1 lo vuelve a prender.
+    if os.environ.get("AVISO_PEDIDO", "0") != "1":
+        return
     wa = (f"https://wa.me/57{c['celular']}?text=" +
           urllib.request.quote(f"Hola {c['nombre']}, tu pedido UmiClean #{ref} fue confirmado y está en camino 🚚 ¡Gracias por tu compra!"))
     enviar_correo(CORREO_ADMIN, f"🛒 Nuevo pedido #{ref} — {c['nombre']} — ${cop(p['total'])} COP", f"""
@@ -702,7 +705,7 @@ def auto_cotizar_y_avisar(ref):
                      f"<p><a href='{panel}' style='color:#1a56a0;font-weight:bold'>Abrir panel de pedidos</a></p>")
 
 
-def correo_aviso(asunto, cab_html, cuerpo_html):
+def correo_aviso(asunto, cab_html, cuerpo_html, adjuntos=None):
     """Aviso a CORREO_ADMIN (reemplaza/acompaña a Telegram)."""
     cab = cab_html.replace("\n", "<br>")
     enviar_correo(CORREO_ADMIN, asunto, f"""
@@ -711,7 +714,7 @@ def correo_aviso(asunto, cab_html, cuerpo_html):
       <div style="background:#f7f9fc;padding:24px;border-radius:0 0 12px 12px">
         <p style="line-height:1.6;margin-top:0">{cab}</p>{cuerpo_html}
       </div>
-    </div>""")
+    </div>""", adjuntos)
 
 
 def _guardar_campos(ref, **campos):
@@ -748,7 +751,52 @@ def aprobar_envio(ref):
         return f"<div style='{caja}'><h2>⚠️ No se pudo generar la guía</h2><p>{e}</p><p><a href='{SITE_URL}/admin/pedidos?k={firma_admin('panel')}'>Abrir panel</a></p></div>", 500
     _guardar_campos(ref, mp_code=code, envio_empresa=opt["empresa"], envio_costo=opt["costo"], enviado=ahora().isoformat(timespec="seconds"))
     enviar_telegram(f"✅ Guía generada #{ref} · {opt['empresa']} ${cop(opt['costo'])} · código Mipaquete {code}")
-    return f"<div style='{caja}'><h2 style='color:#047857'>✅ Envío aprobado</h2><p>{opt['empresa']} · ${cop(opt['costo'])}<br>Código Mipaquete <b>{code}</b></p><p style='color:#64748b'>La guía queda en mipaquete.com › Mis envíos.</p></div>"
+    threading.Thread(target=enviar_guia_pdf, args=(ref,), daemon=True).start()
+    return f"<div style='{caja}'><h2 style='color:#047857'>✅ Envío aprobado</h2><p>{opt['empresa']} · ${cop(opt['costo'])}<br>Código Mipaquete <b>{code}</b></p><p style='color:#64748b'>En unos minutos te llega a tu correo la guía en PDF lista para imprimir.</p></div>"
+
+
+def enviar_guia_pdf(ref, intentos=20, espera=60):
+    """Espera a que Mipaquete genere la guía y la manda en PDF a CORREO_ADMIN, lista para imprimir."""
+    import mipaquete as mp
+    datos, error = {}, ""
+    for i in range(intentos):
+        time.sleep(espera if i else 20)
+        p = cargar_pedidos().get(ref) or {}
+        cfg = mp.cargar_config(PEDIDOS_FILE)
+        try:
+            datos = mp.datos_guia(cfg.get("apikey"), p.get("mp_code"))
+            if datos["pdfs"]:
+                break
+        except Exception as e:
+            error = str(e)
+    p = cargar_pedidos().get(ref) or {}
+    c = p.get("cliente", {})
+    pdfs = datos.get("pdfs", [])
+    adjuntos = []
+    for n, url in enumerate(pdfs, 1):
+        try:
+            nombre = url.rsplit("/", 1)[-1].split("?")[0] or f"guia-{n}.pdf"
+            adjuntos.append((f"{ref}-{nombre}", mp.descargar(url)))
+        except Exception as e:
+            print(f"No pude descargar {url}: {e}", flush=True)
+    _guardar_campos(ref, guia_pdfs=pdfs, guia_numero=datos.get("guia", ""), guia_recoleccion=datos.get("recoleccion", ""))
+    cab = (f"<b>Pedido #{esc(ref)}</b><br>👤 {esc(c.get('nombre',''))} · {esc(c.get('celular',''))}<br>"
+           f"📍 {esc(c.get('direccion',''))}, {esc(c.get('ciudad',''))}<br>"
+           + "<br>".join(f"• {it['qty']} × {esc(it['name'])}" for it in p.get("items", [])))
+    if pdfs:
+        links = "".join(f"<li><a href='{esc(u)}' style='color:#1a56a0'>{esc(u.rsplit('/',1)[-1])}</a></li>" for u in pdfs)
+        cuerpo = (f"<div style='background:#e8f8f4;border-left:4px solid #00c9a7;padding:14px 16px;border-radius:0 10px 10px 0;margin:16px 0'>"
+                  f"🚚 <b>{esc(str(p.get('envio_empresa','')))}</b> · Guía <b>{esc(str(datos.get('guia','')))}</b>"
+                  + (f" · Recolección {esc(str(datos.get('recoleccion','')))}" if datos.get("recoleccion") else "") + "</div>"
+                  f"<p><b>🖨️ Imprime los PDF adjuntos</b> y pega la guía en la caja.</p>"
+                  f"<p style='font-size:.85rem;color:#666'>Si no ves los adjuntos, descárgalos aquí:</p><ul>{links}</ul>")
+        asunto = f"🖨️ Guía lista para imprimir · #{ref} · {c.get('nombre','')} · {c.get('ciudad','')}"
+    else:
+        cuerpo = (f"<p>⏳ Mipaquete todavía no entregó el PDF de la guía (código Mipaquete <b>{esc(str(p.get('mp_code','')))}</b>).</p>"
+                  f"<p>Descárgala en <a href='https://app.mipaquete.com' style='color:#1a56a0'>app.mipaquete.com</a> › Mis envíos.</p>"
+                  + (f"<p style='color:#888;font-size:.8rem'>{esc(error[:200])}</p>" if error else ""))
+        asunto = f"⏳ Guía #{ref}: descárgala en Mipaquete"
+    correo_aviso(asunto, cab, cuerpo, adjuntos)
 
 
 # =========================
