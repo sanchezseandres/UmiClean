@@ -417,9 +417,14 @@ def gracias():
 # =========================
 def _post_json(url, datos, headers):
     req = urllib.request.Request(url, data=json.dumps(datos).encode(), method="POST",
-                                 headers={"Content-Type": "application/json", **headers})
-    with urllib.request.urlopen(req, timeout=20) as r:
-        return r.status
+                                 headers={"Content-Type": "application/json", "Accept": "application/json",
+                                          "User-Agent": "UmiClean/1.0 (+https://www.umiclean.co)", **headers})
+    try:
+        with urllib.request.urlopen(req, timeout=20) as r:
+            return r.status
+    except urllib.error.HTTPError as e:
+        cuerpo = e.read()[:400].decode("utf-8", "replace")
+        raise RuntimeError(f"HTTP {e.code} de {url.split('/')[2]}: {cuerpo}") from None
 
 
 def _enviar_ahora(para, asunto, html):
