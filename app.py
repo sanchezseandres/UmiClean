@@ -682,8 +682,36 @@ def auto_cotizar_y_avisar(ref):
         aprobar = f"{SITE_URL}/admin/aprobar/{ref}?e={rec['empresa_id']}&k={firma}"
         enviar_telegram(cab + f"\n\n🚚 Por Mipaquete con <b>{rec['empresa']}</b> vale <b>${cop(rec['costo'])}</b> (~{rec['horas']} h).\n¿Lo apruebas?",
                         [(f"✅ Aprobar {rec['empresa']} ${cop(rec['costo'])}", aprobar), ("📦 Ver otras opciones", panel)])
+        otras = sorted([o for o in opciones if o["empresa_id"] != rec["empresa_id"]], key=lambda o: o["costo"])[:3]
+        filas = "".join(
+            f"<tr><td style='padding:8px 6px'>{esc(o['empresa'])}</td><td style='padding:8px 6px'>${cop(o['costo'])}</td>"
+            f"<td style='padding:8px 6px'>~{o['horas']} h</td><td style='padding:8px 6px'><a href='{SITE_URL}/admin/aprobar/{ref}?e={o['empresa_id']}&k={firma_admin('aprobar:' + ref + ':' + str(o['empresa_id']))}' "
+            f"style='color:#1a56a0;font-weight:bold'>Elegir esta</a></td></tr>" for o in otras)
+        correo_aviso(f"🚚 ¿Apruebas el envío? #{ref} — {rec['empresa']} ${cop(rec['costo'])}", cab, f"""
+          <div style="background:#e8f8f4;border-left:4px solid #00c9a7;border-radius:0 10px 10px 0;padding:16px 18px;margin:18px 0">
+            <p style="margin:0;font-size:1.05rem;color:#0d2b52">Por Mipaquete con <b>{esc(rec['empresa'])}</b> vale <b>${cop(rec['costo'])}</b> (~{rec['horas']} h).</p>
+          </div>
+          <p style="text-align:center;margin:22px 0"><a href="{aprobar}" style="background:#16a34a;color:white;padding:14px 26px;border-radius:10px;text-decoration:none;font-weight:bold;font-size:1.05rem">✅ Aprobar envío ${cop(rec['costo'])}</a></p>
+          {"<p style='color:#0d2b52;margin-bottom:4px'><b>Otras opciones:</b></p><table style='width:100%;border-collapse:collapse;font-size:.92rem'>" + filas + "</table>" if filas else ""}
+          <p style="font-size:.85rem;color:#888;margin-top:18px">Si no quieres enviarlo por Mipaquete, ignora este correo. Al tocar Aprobar te pide confirmar antes de pagar.</p>
+          <p style="font-size:.85rem"><a href="{panel}" style="color:#1a56a0">Abrir panel de pedidos</a></p>""")
     except Exception as e:
         enviar_telegram(cab + f"\n\n⚠️ No pude cotizar automático: {e}.", [("📦 Abrir panel", panel)])
+        correo_aviso(f"⚠️ Pedido #{ref}: no pude cotizar el envío", cab,
+                     f"<p style='color:#b3261e'><b>No pude cotizar automático:</b> {esc(str(e))}.</p>"
+                     f"<p><a href='{panel}' style='color:#1a56a0;font-weight:bold'>Abrir panel de pedidos</a></p>")
+
+
+def correo_aviso(asunto, cab_html, cuerpo_html):
+    """Aviso a CORREO_ADMIN (reemplaza/acompaña a Telegram)."""
+    cab = cab_html.replace("\n", "<br>")
+    enviar_correo(CORREO_ADMIN, asunto, f"""
+    <div style="font-family:Arial,sans-serif;max-width:600px;margin:0 auto;color:#333">
+      <div style="background:#0d2b52;padding:20px 24px;border-radius:12px 12px 0 0"><h2 style="color:white;margin:0">UmiClean · Envíos</h2></div>
+      <div style="background:#f7f9fc;padding:24px;border-radius:0 0 12px 12px">
+        <p style="line-height:1.6;margin-top:0">{cab}</p>{cuerpo_html}
+      </div>
+    </div>""")
 
 
 def _guardar_campos(ref, **campos):
