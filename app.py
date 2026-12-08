@@ -243,6 +243,22 @@ def api_direccion():
     return jsonify(s=res)
 
 
+@app.route("/robots.txt")
+def robots():
+    txt = f"User-agent: *\nAllow: /\nDisallow: /admin\nDisallow: /wompi/\nDisallow: /gracias\n\nSitemap: {SITE_URL}/sitemap.xml\n"
+    return app.response_class(txt, mimetype="text/plain")
+
+
+@app.route("/sitemap.xml")
+def sitemap():
+    hoy = ahora().strftime("%Y-%m-%d")
+    urls = ["/", "/blog"] + [f"/blog/{slug}" for slug in BLOG] + \
+           [f"/politicas/{x}" for x in ("envio", "reembolso", "terminos", "privacidad", "contacto")]
+    cuerpo = "".join(f"<url><loc>{SITE_URL}{u}</loc><lastmod>{hoy}</lastmod></url>" for u in urls)
+    xml = f'<?xml version="1.0" encoding="UTF-8"?><urlset xmlns="http://www.sitemaps.org/schemas/sitemap/0.9">{cuerpo}</urlset>'
+    return app.response_class(xml, mimetype="application/xml")
+
+
 @app.route("/health")
 def health():
     return jsonify(ok=True)
