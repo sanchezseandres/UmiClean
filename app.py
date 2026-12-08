@@ -324,6 +324,7 @@ def registrar_transaccion(tx):
         guardar_pedidos(pedidos)
     if enviar:
         enviar_correos(enviar)
+        threading.Thread(target=whatsapp_compra, args=(enviar,), daemon=True).start()
         threading.Thread(target=lambda: auto_cotizar_y_avisar(ref), daemon=True).start()
     return p
 
@@ -486,7 +487,7 @@ def enviar_correos(p):
         <div style="background:#e8f8f4;border-left:4px solid #00c9a7;border-radius:0 10px 10px 0;padding:16px 18px;margin:20px 0">
           <p style="margin:0 0 6px;color:#0d2b52"><b>🚚 Tu pedido se enviará a:</b></p>
           <p style="margin:0 0 10px">{c['direccion']}, {c['ciudad']}</p>
-          <p style="margin:0;color:#0d2b52"><b>📦 En máximo 2 días llegará tu pedido.</b></p>
+          <p style="margin:0;color:#0d2b52"><b>📦 Te estará llegando en máximo 2 a 3 días hábiles.</b></p>
         </div>
         <p style="color:#888;font-size:.85rem">Número de pedido <b style="color:#0d2b52">#{ref}</b> · {fecha}</p>
         {tabla_items(p['items'])}
@@ -593,6 +594,39 @@ def marcar_enviado(ref):
 # =========================
 # AVISO POR TELEGRAM + COTIZACIÓN AUTOMÁTICA
 # =========================
+# WhatsApp al cliente (Bird). Se activa cuando el número de UmiClean esté conectado en Bird.
+BIRD_API_KEY = os.environ.get("BIRD_API_KEY", "")
+BIRD_HOST = os.environ.get("BIRD_HOST", "us1.platform.bird.com")
+BIRD_FROM = os.environ.get("BIRD_FROM", "+573106966593")
+BIRD_TPL_COMPRA = os.environ.get("BIRD_TPL_COMPRA", "compra_confirmada")
+BIRD_LANG = os.environ.get("BIRD_LANG", "es-CO")
+
+
+def whatsapp_compra(p):
+    """Mensaje de 'gracias por comprarnos' al celular del cliente."""
+    if not BIRD_API_KEY:
+        return
+    c = p["cliente"]
+    cel = "".join(ch for ch in c.get("celular", "") if ch.isdigit())
+    if len(cel) == 10:
+        cel = "57" + cel
+    if len(cel) < 11:
+        print(f"WhatsApp compra: celular inválido {c.get('celular')}", flush=True)
+        return
+    nombre = (c.get("nombre", "").split() or ["cliente"])[0].title()
+    try:
+        _post_json(f"https://{BIRD_HOST}/v1/whatsapp/messages",
+                   {"from": BIRD_FROM, "to": "+" + cel,
+                    "template": {"slug": BIRD_TPL_COMPRA, "language": BIRD_LANG,
+                                 "parameters": {"nombre": nombre, "pedido": p["ref"]}}},
+                   {"Authorization": f"Bearer {BIRD_API_KEY}", "Idempotency-Key": f"compra-{p['ref']}"})
+        print(f"WhatsApp compra enviado {p['ref']}", flush=True)
+    except urllib.error.HTTPError as e:
+        print(f"WhatsApp compra error {e.code} {e.read()[:300]!r}", flush=True)
+    except Exception as e:
+        print(f"WhatsApp compra falló: {e}", flush=True)
+
+
 TELEGRAM_BOT_TOKEN = os.environ.get("TELEGRAM_BOT_TOKEN", "")
 TELEGRAM_CHAT_ID = os.environ.get("TELEGRAM_CHAT_ID", "")
 
