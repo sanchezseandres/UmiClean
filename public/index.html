@@ -89,6 +89,7 @@
     /* PRODUCT CARDS */
     .products-grid{display:grid;grid-template-columns:repeat(auto-fit,minmax(270px,1fr));gap:24px;max-width:1200px;margin:0 auto}
     .product-card{background:white;border-radius:24px;overflow:hidden;border:1px solid var(--line);box-shadow:0 8px 32px rgba(13,43,82,.08);transition:transform .25s,box-shadow .25s;display:flex;flex-direction:column}
+    .sizes{display:flex;gap:8px;width:100%}.size-btn{flex:1;border:2px solid var(--navy);background:white;color:var(--navy);border-radius:14px;padding:9px 6px;font-weight:700;font-family:inherit;cursor:pointer;line-height:1.25;font-size:.85rem;transition:background .15s,color .15s}.size-btn b{display:block;font-size:1.02rem}.size-btn:hover{background:var(--navy);color:white}
     .product-card:hover{transform:translateY(-6px);box-shadow:0 24px 56px rgba(13,43,82,.14)}
     .img-wrap{height:320px;overflow:hidden;background:#eef4ff;position:relative}
     .img-wrap img{width:100%;height:100%;object-fit:cover;transition:transform .4s}
@@ -269,37 +270,41 @@
         <span class="badge-tag">🫧 Gel Nuevo</span>
       </div>
       <div class="card-body">
-        <div class="pname">Gel Oxigenado 2L</div>
+        <div class="pname">Gel Oxigenado</div>
         <div class="pdesc">Gel concentrado de oxígeno activo para limpieza profunda. Ideal para manchas difíciles, medias y ropa de color.</div>
         <div class="feats">
           <div class="feat"><div class="feat-dot">✓</div> Fórmula en gel — adhiere mejor</div>
           <div class="feat"><div class="feat-dot">✓</div> Elimina manchas al instante</div>
-          <div class="feat"><div class="feat-dot">✓</div> 2L · Sin cloro · Biodegradable</div>
+          <div class="feat"><div class="feat-dot">✓</div> 2 L o 4 L · Sin cloro · Biodegradable</div>
         </div>
         <div class="price-row">
-          <div class="price">${{ productos.gel.precio_fmt }} <small>COP</small></div>
-          <button class="add-btn" onclick="addProduct('gel')">+ Carrito</button>
+          <div class="sizes">
+            <button class="size-btn" onclick="addProduct('gel')">2 L · + Carrito<b>${{ productos.gel.precio_fmt }}</b></button>
+            <button class="size-btn" onclick="addProduct('gel4')">4 L · + Carrito<b>${{ productos.gel4.precio_fmt }}</b></button>
+          </div>
         </div>
       </div>
     </div>
 
     <div class="product-card">
       <div class="img-wrap">
-        <img src="/img/suavizante.jpg" alt="Suavizante UmiClean 4 L"/>
+        <img src="/img/suavizante.jpg" alt="Suavizante UmiClean"/>
         <span class="badge-tag">🌸 Nuevo</span>
       </div>
       <div class="card-body">
-        <div class="pname">Suavizante 4 L</div>
+        <div class="pname">Suavizante</div>
         <div class="pdesc">Acondicionador de telas con fragancia potente que perdura. Deja tu ropa suave, fresca y oliendo rico por más tiempo.</div>
         <div class="feats">
           <div class="feat"><div class="feat-dot">✓</div> Fragancia intensa y duradera</div>
           <div class="feat"><div class="feat-dot">✓</div> Suavidad y cuidado prolongado de tus prendas</div>
           <div class="feat"><div class="feat-dot">✓</div> Ropa blanca y de color · 2 tapas por lavada</div>
-          <div class="feat"><div class="feat-dot">✓</div> Galón de 4 L · Biodegradable</div>
+          <div class="feat"><div class="feat-dot">✓</div> 2 L o 4 L · Biodegradable</div>
         </div>
         <div class="price-row">
-          <div class="price">${{ productos.suavizante.precio_fmt }} <small>COP</small></div>
-          <button class="add-btn" onclick="addProduct('suavizante')">+ Carrito</button>
+          <div class="sizes">
+            <button class="size-btn" onclick="addProduct('suavizante')">2 L · + Carrito<b>${{ productos.suavizante.precio_fmt }}</b></button>
+            <button class="size-btn" onclick="addProduct('suavizante4')">4 L · + Carrito<b>${{ productos.suavizante4.precio_fmt }}</b></button>
+          </div>
         </div>
       </div>
     </div>

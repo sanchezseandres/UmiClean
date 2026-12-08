@@ -10,7 +10,7 @@ import os, json, uuid, math, unicodedata, threading, urllib.request, urllib.erro
 API = os.environ.get("MIPAQUETE_API", "https://api-v2.mpr.mipaquete.com").rstrip("/")
 
 # Peso aproximado por producto (kg) para cotizar. Ajusta si cambian los empaques.
-PESO_PRODUCTO = {"oxigeno": 1.1, "kit": 0.6, "gel": 2.3, "suavizante": 4.0, "limpiatodo": 0.3, "recarga": 0.2}
+PESO_PRODUCTO = {"oxigeno": 1.1, "kit": 0.6, "gel": 2.3, "gel4": 4.5, "suavizante": 2.2, "suavizante4": 4.4, "limpiatodo": 0.3, "recarga": 0.2}
 PESO_COMBO = {"p1": 4.0, "p2": 3.4, "p3": 2.9, "p4": 4.0}
 CAJA_CM = {"width": 25, "large": 35, "height": 15}  # medidas de la caja estándar
 

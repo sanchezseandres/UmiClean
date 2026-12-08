@@ -41,8 +41,10 @@ FREE_SHIPPING_MIN = 75000    # desde este subtotal el envío es gratis
 PRODUCTOS = {
     "oxigeno": {"nombre": "Oxígeno Activo Fórmula Ultra", "precio": 25000},
     "kit":     {"nombre": "Shoe Cleaner Kit",              "precio": 25000},
-    "gel":     {"nombre": "Gel Oxigenado 2L",              "precio": 15000},
-    "suavizante": {"nombre": "Suavizante UmiClean 4L",   "precio": 20000},
+    "gel":     {"nombre": "Gel Oxigenado 2L",              "precio": 25000},
+    "gel4":    {"nombre": "Gel Oxigenado 4L",              "precio": 50000},
+    "suavizante":  {"nombre": "Suavizante UmiClean 2L",    "precio": 20000},
+    "suavizante4": {"nombre": "Suavizante UmiClean 4L",    "precio": 40000},
     "limpiatodo": {"nombre": "Limpiatodo en Pods (frasco + 5 pods)", "precio": 25000},
     "recarga":    {"nombre": "Recarga Limpiatodo (10 pods)",          "precio": 25000},
 }
