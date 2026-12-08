@@ -953,7 +953,8 @@ def panel_pedidos():
             code, texto = mp.crear_guia(cfg["apikey"], cfg, p, opt["empresa_id"], p["envio_dane"], request.form.get("cedula", "").strip())
             _actualizar_pedido(ref, mp_code=code, envio_empresa=opt["empresa"], envio_costo=opt["costo"],
                                enviado=ahora().isoformat(timespec="seconds"))
-            msg = f"Guía generada ✅ {opt['empresa']} · código Mipaquete {code}. Descárgala en mipaquete.com > Mis envíos."
+            threading.Thread(target=enviar_guia_pdf, args=(ref,), daemon=True).start()
+            msg = f"Guía generada ✅ {opt['empresa']} · código Mipaquete {code}. En unos minutos te llega el PDF al correo y aparece abajo en 'Enviados' con el botón 🖨️ PDF."
         elif accion == "manual":
             _actualizar_pedido(request.form["ref"], enviado=ahora().isoformat(timespec="seconds"))
             msg = "Marcado como enviado"
