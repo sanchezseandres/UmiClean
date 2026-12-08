@@ -799,8 +799,8 @@ def enviar_guia_pdf(ref, intentos=20, espera=60):
                   + (f"<p style='color:#888;font-size:.8rem'>{esc(error[:200])}</p>" if error else ""))
         asunto = f"⏳ Guía #{ref}: descárgala en Mipaquete"
     correo_aviso(asunto, cab, cuerpo, adjuntos)
-    if datos.get("guia") and c.get("email"):
-        aviso_envio_cliente(p, datos)
+    if os.environ.get("AVISO_ENVIO_CLIENTE", "0") == "1" and datos.get("guia") and c.get("email"):
+        aviso_envio_cliente(p, datos)  # apagado: al cliente solo le llega el correo de compra
 
 
 def aviso_envio_cliente(p, datos):
