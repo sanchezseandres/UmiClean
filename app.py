@@ -799,6 +799,31 @@ def enviar_guia_pdf(ref, intentos=20, espera=60):
                   + (f"<p style='color:#888;font-size:.8rem'>{esc(error[:200])}</p>" if error else ""))
         asunto = f"⏳ Guía #{ref}: descárgala en Mipaquete"
     correo_aviso(asunto, cab, cuerpo, adjuntos)
+    if datos.get("guia") and c.get("email"):
+        aviso_envio_cliente(p, datos)
+
+
+def aviso_envio_cliente(p, datos):
+    """Al cliente: su pedido ya salió, con transportadora y número de guía."""
+    c = p["cliente"]
+    enviar_correo(c["email"], f"🚚 ¡Tu pedido UmiClean va en camino! Guía {datos['guia']}", f"""
+    <div style="font-family:Arial,sans-serif;max-width:600px;margin:0 auto;color:#333">
+      <div style="background:#0d2b52;padding:28px;text-align:center;border-radius:12px 12px 0 0">
+        <h1 style="color:white;margin:0">UmiClean</h1>
+      </div>
+      <div style="background:#f7f9fc;padding:28px;border-radius:0 0 12px 12px">
+        <h2 style="color:#0d2b52;margin-top:0">¡{esc(c['nombre'].split()[0].title())}, tu pedido ya salió! 🎉</h2>
+        <div style="background:#e8f8f4;border-left:4px solid #00c9a7;border-radius:0 10px 10px 0;padding:16px 18px;margin:18px 0">
+          <p style="margin:0 0 6px"><b>🚚 Transportadora:</b> {esc(str(p.get('envio_empresa','')))}</p>
+          <p style="margin:0 0 6px"><b>📦 Número de guía:</b> {esc(str(datos['guia']))}</p>
+          <p style="margin:0"><b>📍 Destino:</b> {esc(c['direccion'])}, {esc(c['ciudad'])}</p>
+        </div>
+        <p>Te llegará en máximo 2 a 3 días hábiles. Con el número de guía puedes rastrearlo en la página de la transportadora.</p>
+        <p style="font-size:.9rem;color:#555">¿Dudas? Escríbenos por WhatsApp al
+          <a href="https://wa.me/{WHATSAPP_NUMBER}" style="color:#1a56a0;font-weight:bold">+57 310 696 6593</a>.</p>
+        <p style="text-align:center;color:#888;font-size:.8rem;margin-top:24px">Este es un correo automático, por favor no lo respondas.<br>UmiClean · {CITY} · umiclean.co</p>
+      </div>
+    </div>""")
 
 
 # =========================
