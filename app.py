@@ -812,9 +812,55 @@ def _token_panel():
 
 def _check_panel():
     k = request.values.get("k", "")
-    if not hmac.compare_digest(k, _token_panel()):
-        abort(403)
-    return k
+    if hmac.compare_digest(k, _token_panel()) or _sesion_admin():
+        return _token_panel()
+    abort(403)
+
+
+# ---------- Entrada con contraseña: umiclean.co/admin ----------
+ADMIN_PASSWORD = os.environ.get("ADMIN_PASSWORD", "")
+_intentos_login = {}
+
+
+def _sesion_admin():
+    return hmac.compare_digest(request.cookies.get("umi_admin", ""), firma_admin("sesion-admin"))
+
+
+@app.route("/admin", methods=["GET", "POST"])
+def admin_login():
+    if _sesion_admin():
+        return redirect(f"/admin/pedidos?k={_token_panel()}")
+    err = ""
+    if request.method == "POST":
+        ip = (request.headers.get("X-Forwarded-For", request.remote_addr or "?").split(",")[0]).strip()
+        ahora_ts = time.time()
+        recientes = [t for t in _intentos_login.get(ip, []) if ahora_ts - t < 900]
+        if len(recientes) >= 8:
+            err = "Demasiados intentos. Espera 15 minutos."
+        elif ADMIN_PASSWORD and hmac.compare_digest(request.form.get("clave", ""), ADMIN_PASSWORD):
+            r = redirect(f"/admin/pedidos?k={_token_panel()}")
+            r.set_cookie("umi_admin", firma_admin("sesion-admin"), max_age=30 * 86400, httponly=True, secure=True, samesite="Lax")
+            _intentos_login.pop(ip, None)
+            return r
+        else:
+            _intentos_login[ip] = recientes + [ahora_ts]
+            err = "Contraseña incorrecta." if ADMIN_PASSWORD else "Falta configurar ADMIN_PASSWORD en Railway."
+    return f"""<!doctype html><html lang="es"><head><meta charset="utf-8"><meta name="viewport" content="width=device-width,initial-scale=1">
+<title>Admin · UmiClean</title><meta name="robots" content="noindex"></head>
+<body style="margin:0;font-family:Inter,Arial,sans-serif;background:#f1f5fb;display:flex;min-height:100vh;align-items:center;justify-content:center">
+<form method="post" style="background:white;padding:34px;border-radius:20px;box-shadow:0 20px 50px rgba(13,43,82,.12);width:100%;max-width:340px;margin:16px">
+<h1 style="margin:0 0 6px;color:#0d2b52;font-size:1.5rem">● UmiClean</h1><p style="margin:0 0 22px;color:#5a6d84">Panel de pedidos y envíos</p>
+<input name="clave" type="password" placeholder="Contraseña" autofocus required style="width:100%;box-sizing:border-box;padding:14px;border:2px solid #e2e8f0;border-radius:12px;font-size:1rem">
+{"<p style='color:#b3261e;margin:10px 0 0'>" + esc(err) + "</p>" if err else ""}
+<button style="width:100%;margin-top:16px;padding:14px;background:#0d2b52;color:white;border:0;border-radius:12px;font-weight:700;font-size:1rem;cursor:pointer">Entrar</button>
+</form></body></html>"""
+
+
+@app.route("/admin/salir")
+def admin_salir():
+    r = redirect("/admin")
+    r.delete_cookie("umi_admin")
+    return r
 
 
 def _actualizar_pedido(ref, **campos):
@@ -942,8 +988,12 @@ def panel_pedidos():
         <button style='background:#94a3b8'>Ya lo envié por otro lado</button></form></div>""")
 
     if enviados:
-        filas = "".join(f"<tr><td>{esc(p['cliente']['nombre'])}</td><td>{esc(p['cliente']['ciudad'])}</td><td>{esc(str(p.get('envio_empresa','—')))}</td><td>{p.get('mp_code','—')}</td><td>{p['enviado'][:10]}</td></tr>" for p in enviados)
-        h.append(f"<h2 style='margin-top:26px'>Enviados recientes</h2><div class='c'><table><tr><th>Cliente</th><th>Ciudad</th><th>Transportadora</th><th>Código</th><th>Fecha</th></tr>{filas}</table></div>")
+        def _pdfs(p):
+            ls = p.get("guia_pdfs") or []
+            return " ".join(f"<a href='{esc(u)}' target='_blank'>🖨️ PDF {i}</a>" for i, u in enumerate(ls, 1)) or "—"
+        filas = "".join(f"<tr><td>{esc(p['cliente']['nombre'])}</td><td>{esc(p['cliente']['ciudad'])}</td><td>{esc(str(p.get('envio_empresa','—')))}</td><td>{esc(str(p.get('guia_numero') or p.get('mp_code','—')))}</td><td>{_pdfs(p)}</td><td>{p['enviado'][:10]}</td></tr>" for p in enviados)
+        h.append(f"<h2 style='margin-top:26px'>Enviados recientes</h2><div class='c' style='overflow-x:auto'><table><tr><th>Cliente</th><th>Ciudad</th><th>Transportadora</th><th>Guía</th><th>PDF</th><th>Fecha</th></tr>{filas}</table></div>")
+    h.append("<p style='text-align:center;margin-top:26px'><a href='/admin/salir' style='color:#64748b'>Cerrar sesión</a></p>")
     h.append("</div></body></html>")
     return "".join(h)
 
