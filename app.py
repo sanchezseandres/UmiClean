@@ -423,7 +423,7 @@ def _post_json(url, datos, headers):
 
 
 def _enviar_ahora(para, asunto, html):
-    remitente = f"UmiClean <{SMTP_USER}>"
+    remitente = f"UmiClean (No responder) <{SMTP_USER}>"
     if RESEND_API_KEY:
         _post_json("https://api.resend.com/emails",
                    {"from": remitente, "to": [para], "subject": asunto, "html": html},
@@ -495,7 +495,7 @@ def enviar_correos(p):
         <p style="color:#0d2b52"><b>Envío:</b> {envio}<br><b>TOTAL PAGADO: ${cop(p['total'])} COP</b></p>
         <p style="font-size:.9rem;color:#555">¿Alguna duda? Escríbenos por WhatsApp al
           <a href="https://wa.me/{WHATSAPP_NUMBER}" style="color:#1a56a0;font-weight:bold">+57 310 696 6593</a>.</p>
-        <p style="text-align:center;color:#888;font-size:.8rem;margin-top:24px">UmiClean · {CITY} · umiclean.co</p>
+        <p style="text-align:center;color:#888;font-size:.8rem;margin-top:24px">Este es un correo automático, por favor no lo respondas.<br>UmiClean · {CITY} · umiclean.co</p>
       </div>
     </div>""")
 
