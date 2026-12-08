@@ -62,6 +62,7 @@ COMBOS = {
 WOMPI_PUBLIC_KEY = os.environ.get("WOMPI_PUBLIC_KEY", "pub_prod_L0He5xTVgLMd2bWAY6r5u8PTl4m4BU0K")
 WOMPI_INTEGRITY_SECRET = os.environ.get("WOMPI_INTEGRITY_SECRET", "")
 WOMPI_EVENTS_SECRET = os.environ.get("WOMPI_EVENTS_SECRET", "")
+GOOGLE_MAPS_KEY = os.environ.get("GOOGLE_MAPS_KEY", "")  # autocompletado de direcciones (clave de navegador)
 WOMPI_API = ("https://sandbox.wompi.co/v1" if WOMPI_PUBLIC_KEY.startswith("pub_test_")
              else "https://production.wompi.co/v1")
 
@@ -118,6 +119,7 @@ def index():
     return pagina(
         "index.html",
         whatsapp_number=WHATSAPP_NUMBER,
+        google_maps_key=GOOGLE_MAPS_KEY,
         city=CITY,
         shipping_cost=SHIPPING_COST,
         shipping_cost_fmt=cop(SHIPPING_COST),

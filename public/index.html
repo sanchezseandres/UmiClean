@@ -669,7 +669,11 @@
       <input id="d-nombre" type="text" placeholder="Nombre completo *" style="padding:14px 16px;border:2px solid #e2e8f0;border-radius:12px;font-size:.95rem;outline:none;font-family:inherit" onfocus="this.style.borderColor='#0d2b52'" onblur="this.style.borderColor='#e2e8f0'"/>
       <input id="d-celular" type="tel" placeholder="Celular *" style="padding:14px 16px;border:2px solid #e2e8f0;border-radius:12px;font-size:.95rem;outline:none;font-family:inherit" onfocus="this.style.borderColor='#0d2b52'" onblur="this.style.borderColor='#e2e8f0'"/>
       <input id="d-email" type="email" placeholder="Correo electrónico *" style="padding:14px 16px;border:2px solid #e2e8f0;border-radius:12px;font-size:.95rem;outline:none;font-family:inherit" onfocus="this.style.borderColor='#0d2b52'" onblur="this.style.borderColor='#e2e8f0'"/>
-      <input id="d-direccion" type="text" placeholder="Dirección de entrega *" style="padding:14px 16px;border:2px solid #e2e8f0;border-radius:12px;font-size:.95rem;outline:none;font-family:inherit" onfocus="this.style.borderColor='#0d2b52'" onblur="this.style.borderColor='#e2e8f0'"/>
+      <div style="position:relative">
+        <input id="d-direccion" type="text" autocomplete="off" placeholder="Dirección de entrega *" style="padding:14px 16px;border:2px solid #e2e8f0;border-radius:12px;font-size:.95rem;outline:none;font-family:inherit;width:100%;box-sizing:border-box" onfocus="this.style.borderColor='#0d2b52'" onblur="this.style.borderColor='#e2e8f0'"/>
+        <div id="dir-sugerencias" style="display:none;position:absolute;left:0;right:0;top:calc(100% + 4px);background:white;border:1px solid #e2e8f0;border-radius:12px;box-shadow:0 12px 30px rgba(13,43,82,.15);z-index:10;overflow:hidden"></div>
+      </div>
+      <input id="d-detalle" type="text" placeholder="Apto, torre, casa o barrio (opcional)" style="padding:14px 16px;border:2px solid #e2e8f0;border-radius:12px;font-size:.95rem;outline:none;font-family:inherit" onfocus="this.style.borderColor='#0d2b52'" onblur="this.style.borderColor='#e2e8f0'"/>
       <input id="d-ciudad" type="text" placeholder="Ciudad *" style="padding:14px 16px;border:2px solid #e2e8f0;border-radius:12px;font-size:.95rem;outline:none;font-family:inherit" onfocus="this.style.borderColor='#0d2b52'" onblur="this.style.borderColor='#e2e8f0'"/>
     </div>
     <div style="display:flex;gap:12px;margin-top:24px">
@@ -829,7 +833,8 @@
     const nombre = document.getElementById("d-nombre").value.trim();
     const celular = document.getElementById("d-celular").value.trim();
     const email = document.getElementById("d-email").value.trim();
-    const direccion = document.getElementById("d-direccion").value.trim();
+    const detalle = document.getElementById("d-detalle").value.trim();
+    const direccion = [document.getElementById("d-direccion").value.trim(), detalle].filter(Boolean).join(", ");
     const ciudad = document.getElementById("d-ciudad").value.trim();
 
     if(!nombre || !celular || !email || !direccion || !ciudad) {
@@ -892,5 +897,76 @@
     document.getElementById("overlay").addEventListener("click", closeCart);
   });
 </script>
+{% if google_maps_key %}
+<script>
+/* Autocompletado de direcciones con Google (Places API New) */
+(g=>{var h,a,k,p="The Google Maps JavaScript API",c="google",l="importLibrary",q="__ib__",m=document,b=window;b=b[c]||(b[c]={});var d=b.maps||(b.maps={}),r=new Set,e=new URLSearchParams,u=()=>h||(h=new Promise(async(f,n)=>{await (a=m.createElement("script"));e.set("libraries",[...r]+"");for(k in g)e.set(k.replace(/[A-Z]/g,t=>"_"+t[0].toLowerCase()),g[k]);e.set("callback",c+".maps."+q);a.src=`https://maps.${c}apis.com/maps/api/js?`+e;d[q]=f;a.onerror=()=>h=n(Error(p+" could not load."));a.nonce=m.querySelector("script[nonce]")?.nonce||"";m.head.append(a)}));d[l]?console.warn(p+" only loads once. Ignoring:",g):d[l]=(f,...n)=>r.add(f)&&u().then(()=>d[l](f,...n))})({key:"{{ google_maps_key }}",v:"weekly",language:"es",region:"CO"});
+
+(function(){
+  const input = document.getElementById("d-direccion");
+  const caja = document.getElementById("dir-sugerencias");
+  const ciudad = document.getElementById("d-ciudad");
+  let lib = null, token = null, timer = null, ultima = "";
+
+  async function cargar(){
+    if(!lib){ lib = await google.maps.importLibrary("places"); }
+    if(!token){ token = new lib.AutocompleteSessionToken(); }
+  }
+  function cerrar(){ caja.style.display = "none"; caja.innerHTML = ""; }
+
+  async function buscar(texto){
+    try{
+      await cargar();
+      const { suggestions } = await lib.AutocompleteSuggestion.fetchAutocompleteSuggestions({
+        input: texto, includedRegionCodes: ["co"], language: "es", region: "co", sessionToken: token
+      });
+      if(texto !== ultima) return;
+      caja.innerHTML = "";
+      suggestions.slice(0,5).forEach(s => {
+        const pr = s.placePrediction; if(!pr) return;
+        const item = document.createElement("div");
+        item.style.cssText = "padding:11px 14px;cursor:pointer;font-size:.9rem;border-bottom:1px solid #f1f5f9;color:#0d2b52";
+        const main = pr.mainText ? pr.mainText.toString() : pr.text.toString();
+        const sec = pr.secondaryText ? pr.secondaryText.toString() : "";
+        item.innerHTML = "📍 <b></b><br><span style='color:#5a6d84;font-size:.8rem'></span>";
+        item.querySelector("b").textContent = main;
+        item.querySelector("span").textContent = sec;
+        item.onmouseenter = () => item.style.background = "#f1f5f9";
+        item.onmouseleave = () => item.style.background = "white";
+        item.onmousedown = e => { e.preventDefault(); elegir(pr); };
+        caja.appendChild(item);
+      });
+      caja.style.display = caja.children.length ? "block" : "none";
+    }catch(err){ console.warn("Autocompletado no disponible:", err); cerrar(); }
+  }
+
+  async function elegir(pr){
+    cerrar();
+    try{
+      const place = pr.toPlace();
+      await place.fetchFields({ fields: ["formattedAddress", "addressComponents"] });
+      const comp = place.addressComponents || [];
+      const tipo = t => (comp.find(c => c.types.includes(t)) || {}).longText || "";
+      input.value = (place.formattedAddress || pr.text.toString()).replace(/,?\s*Colombia$/i, "");
+      const c = tipo("locality") || tipo("administrative_area_level_2");
+      if(c) ciudad.value = c.replace(/^Bogotá.*$/i, "Bogotá");
+    }catch(err){
+      input.value = pr.text.toString().replace(/,?\s*Colombia$/i, "");
+    }
+    token = null;  // nueva sesión para la próxima búsqueda
+    document.getElementById("d-detalle").focus();
+  }
+
+  input.addEventListener("input", () => {
+    clearTimeout(timer);
+    const t = input.value.trim(); ultima = t;
+    if(t.length < 4){ cerrar(); return; }
+    timer = setTimeout(() => buscar(t), 250);
+  });
+  input.addEventListener("blur", () => setTimeout(cerrar, 150));
+  input.addEventListener("keydown", e => { if(e.key === "Escape") cerrar(); });
+})();
+</script>
+{% endif %}
 </body>
 </html>
